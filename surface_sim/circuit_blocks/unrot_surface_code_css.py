@@ -20,7 +20,11 @@ from .util import (
     init_qubits_z1_iterator,
     log_depolarize1_error_iterator,
     log_fold_trans_h,
+    log_fold_trans_h1,
+    log_fold_trans_h2,
     log_fold_trans_h_iterator,
+    log_fold_trans_h1_iterator,
+    log_fold_trans_h2_iterator,
     log_fold_trans_s,
     log_fold_trans_s_iterator,
     log_meas,
@@ -29,6 +33,8 @@ from .util import (
     log_meas_z_iterator,
     log_trans_cnot,
     log_trans_cnot_iterator,
+    log_trans_cz,
+    log_trans_cz_iterator,
     log_x,
     log_x_error_iterator,
     log_x_iterator,
@@ -36,6 +42,9 @@ from .util import (
     log_z,
     log_z_error_iterator,
     log_z_iterator,
+    pauli_observable_x_iterator,
+    pauli_observable_y_iterator,
+    pauli_observable_z_iterator,
     qec_round_iterator,
     qec_round_iterator_cnots,
     qubit_coords,
@@ -61,9 +70,15 @@ __all__ = [
     "log_fold_trans_s",
     "log_fold_trans_s_iterator",
     "log_fold_trans_h",
+    "log_fold_trans_h1",
+    "log_fold_trans_h2",
     "log_fold_trans_h_iterator",
+    "log_fold_trans_h1_iterator",
+    "log_fold_trans_h2_iterator",
     "log_trans_cnot",
     "log_trans_cnot_iterator",
+    "log_trans_cz",
+    "log_trans_cz_iterator",
     "qec_round",
     "qec_round_iterator",
     "qec_round_cnots",
@@ -84,6 +99,9 @@ __all__ = [
     "log_depolarize1_error_iterator",
     "gate_to_iterator",
     "gate_to_iterator_cnots",
+    "pauli_observable_x_iterator",
+    "pauli_observable_y_iterator",
+    "pauli_observable_z_iterator",
 ]
 
 
@@ -258,7 +276,7 @@ def encoding_qubits_iterator(
 
     if layout.distance % 2 == 1:
         resets_x.append([(0, -2), (1, 1), (1, -1), (-1, 1), (-1, -1), (0, 2)])
-        resets_z.append([(2, 2), (2, -2), (-2, 2), (-2, -2)])
+        resets_z.append([(2, 2), (2, -2), (-2, 2), (-2, -2), (2, 0), (-2, 0)])
         cnot_layers.append([
             [(-1, -1), (-2, -2), (1, -1), (2, -2), (0, 0), (-2, 0), (-1, 1), (-2, 2), (1, 1), (2, 2)], 
             [(0, 0), (2, 0), (-1, -1), (-2, 0)],
@@ -740,6 +758,7 @@ gate_to_iterator = {
     "Z": log_z_iterator,
     "CX": log_trans_cnot_iterator,
     "CNOT": log_trans_cnot_iterator,
+    "CZ": log_trans_cz_iterator,
     "R": init_qubits_z0_iterator,
     "RZ": init_qubits_z0_iterator,
     "RX": init_qubits_x0_iterator,
@@ -760,6 +779,7 @@ gate_to_iterator_cnots = {
     "Z": log_z_iterator,
     "CX": log_trans_cnot_iterator,
     "CNOT": log_trans_cnot_iterator,
+    "CZ": log_trans_cz_iterator,
     "R": init_qubits_z0_iterator,
     "RZ": init_qubits_z0_iterator,
     "RX": init_qubits_x0_iterator,

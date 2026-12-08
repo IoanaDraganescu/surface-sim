@@ -10,6 +10,9 @@ from .decorators import (
     logical_measurement_x,
     logical_measurement_z,
     logical_noise,
+    pauli_observable_x,
+    pauli_observable_y,
+    pauli_observable_z,
     qec_circuit,
     qubit_init_x,
     qubit_init_z,
@@ -521,7 +524,7 @@ def log_fold_trans_h_iterator(model: Model, layout: Layout) -> Generator[Circuit
             )
         # Using a set to avoid repetition of the swap gates.
         # Using tuple so that the object is hashable for the set.
-        if trans_h["swap"] is not None:
+        if trans_h["swap"] is not None: 
             swap_pairs.add(tuple(sorted([data_qubit, trans_h["swap"]])))
         if trans_h["local"] == "H":
             qubits_h_gate.add(data_qubit)
@@ -533,6 +536,125 @@ def log_fold_trans_h_iterator(model: Model, layout: Layout) -> Generator[Circuit
     idle_qubits = qubits - qubits_h_gate
     yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
     yield model.tick()
+
+    # long-range SWAP gates
+    int_qubits = list(chain.from_iterable(swap_pairs))
+    idle_qubits = qubits - set(int_qubits)
+    yield model.swap(int_qubits) + model.idle(idle_qubits)
+    yield model.tick()
+
+
+def log_fold_trans_h1(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """Returns the stim circuit corresponding to a transversal logical H gate
+    implemented following the circuit show in:
+
+    https://arxiv.org/pdf/2406.17653
+    """
+    # update the stabilizer generators
+    gate_label = f"log_fold_trans_h1_{layout.logical_qubits[0]}"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_h1_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_h1_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """Yields the stim circuits corresponding to a fold-transversal logical H gate
+    implemented following the circuit show in:
+
+    https://arxiv.org/pdf/2406.17653
+    """
+    if layout.code not in ["unrotated_surface_code"]:
+        raise TypeError(
+            f"The given layout is not an unrotated surface code, but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    gate_label = f"log_fold_trans_h1_{layout.logical_qubits[0]}"
+
+    swap_pairs: set[tuple[str, str]] = set()
+    qubits_h_gate: set[str] = set()
+    for data_qubit in data_qubits:
+        trans_h = layout.param(gate_label, data_qubit)
+        if trans_h is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal H gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the swap gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_h["swap"] is not None: 
+            swap_pairs.add(tuple(sorted([data_qubit, trans_h["swap"]])))
+        if trans_h["local"] == "H":
+            qubits_h_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # # long-range SWAP gates
+    # int_qubits = list(chain.from_iterable(swap_pairs))
+    # idle_qubits = qubits - set(int_qubits)
+    # yield model.swap(int_qubits).without_noise() + model.idle(idle_qubits).without_noise()
+    # yield model.tick()
+
+def log_fold_trans_h2(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """Returns the stim circuit corresponding to a transversal logical H gate
+    implemented following the circuit show in:
+
+    https://arxiv.org/pdf/2406.17653
+    """
+    # update the stabilizer generators
+    gate_label = f"log_fold_trans_h2_{layout.logical_qubits[0]}"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_h2_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_h2_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """Yields the stim circuits corresponding to a fold-transversal logical H gate
+    implemented following the circuit show in:
+
+    https://arxiv.org/pdf/2406.17653
+    """
+    if layout.code not in ["unrotated_surface_code"]:
+        raise TypeError(
+            f"The given layout is not an unrotated surface code, but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    gate_label = f"log_fold_trans_h_{layout.logical_qubits[0]}"
+
+    swap_pairs: set[tuple[str, str]] = set()
+    qubits_h_gate: set[str] = set()
+    for data_qubit in data_qubits:
+        trans_h = layout.param(gate_label, data_qubit)
+        if trans_h is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal H gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the swap gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_h["swap"] is not None: 
+            swap_pairs.add(tuple(sorted([data_qubit, trans_h["swap"]])))
+        if trans_h["local"] == "H":
+            qubits_h_gate.add(data_qubit)
+
+    # yield model.incoming_noise(data_qubits)
+    # yield model.tick()
+
+    # # H gates
+    # idle_qubits = qubits - qubits_h_gate
+    # yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    # yield model.tick()
 
     # long-range SWAP gates
     int_qubits = list(chain.from_iterable(swap_pairs))
@@ -637,6 +759,104 @@ def log_trans_cnot_iterator(
     idle_qubits = qubits - qubits_h_gate
     yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
     yield model.tick()
+
+
+def log_trans_cz(
+    model: Model, layout_c: Layout, layout_t: Layout, detectors: Detectors
+) -> Circuit:
+    """Returns the stim circuit corresponding to a transversal logical CZ gate.
+
+    Parameters
+    ----------
+    model
+        Noise model for the gates.
+    layout_c
+        Code layout for the control of the logical CZ.
+    layout_t
+        Code layout for the target of the logical CZ.
+    detectors
+        Detector definitions to use.
+    """
+    # update the stabilizer generators
+    gate_label = (
+        f"log_trans_cz_{layout_c.logical_qubits[0]}_{layout_t.logical_qubits[0]}"
+    )
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout_c, gate_label)
+    new_stabs_2, new_stabs_2_inv = get_new_stab_dict_from_layout(layout_t, gate_label)
+    new_stabs.update(new_stabs_2)
+    new_stabs_inv.update(new_stabs_2_inv)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(
+        log_trans_cz_iterator(model=model, layout_c=layout_c, layout_t=layout_t),
+        start=Circuit(),
+    )
+
+
+@tq_gate
+def log_trans_cz_iterator(
+    model: Model, layout_c: Layout, layout_t: Layout
+) -> Generator[Circuit]:
+    """Returns the stim circuit corresponding to a transversal logical CZ gate.
+
+    Parameters
+    ----------
+    model
+        Noise model for the gates.
+    layout_c
+        Code layout for the control of the logical CZ.
+    layout_t
+        Code layout for the target of the logical CZ.
+    detectors
+        Detector definitions to use.
+    """
+    if layout_c.code not in ["rotated_surface_code", "unrotated_surface_code"]:
+        raise TypeError(
+            "The given layout is not a rotated/unrotated surface code, "
+            f"but a {layout_c.code}"
+        )
+    if layout_t.code not in ["rotated_surface_code", "unrotated_surface_code"]:
+        raise TypeError(
+            "The given layout is not a rotated/unrotated surface code, "
+            f"but a {layout_t.code}"
+        )
+
+    data_qubits_c = layout_c.data_qubits
+    data_qubits_t = layout_t.data_qubits
+    qubits = set(layout_c.qubits + layout_t.qubits)
+    gate_label = (
+        f"log_trans_cz_{layout_c.logical_qubits[0]}_{layout_t.logical_qubits[0]}"
+    )
+
+    cz_pairs: set[tuple[str, str]] = set()
+    qubits_h_gate = set() # empty set so that we have a CZ
+    for data_qubit in data_qubits_c:
+        trans_cz = layout_c.param(gate_label, data_qubit)
+        if trans_cz is None:
+            raise ValueError(
+                "The layout does not have the information to run "
+                f"{gate_label} gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        cz_pairs.add((data_qubit, trans_cz["cz"]))
+
+    yield model.incoming_noise(data_qubits_c) + model.incoming_noise(data_qubits_t)
+    yield model.tick()
+
+    # CNOT is decomposed into H CZ H
+    # idle_qubits = qubits - qubits_h_gate
+    # yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    # yield model.tick()
+
+    # long-range CZ gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    idle_qubits = qubits - set(int_qubits)
+    yield model.cphase(int_qubits) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # CNOT is decomposed into H CZ H
+    # idle_qubits = qubits - qubits_h_gate
+    # yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    # yield model.tick()
 
 
 def log_meas_xzzx(
@@ -1691,3 +1911,97 @@ def general_grow_code_iterator(
     if primitive_gates == "cz":
         yield model.hadamard(hadamards_curr) + model.idle(qubits - hadamards_curr)
         yield model.tick()
+
+
+@pauli_observable_x
+def pauli_observable_x_iterator(
+    model: Model, layout: Layout, observable_ind: int = 0
+) -> Generator[Circuit]:
+    """
+    Yields stim circuits corresponding to a Pauli-X observable definition
+    for the given observable index.
+    """
+    if not isinstance(observable_ind, int):
+        raise TypeError(
+            f"'observable_ind' must be an int, but {type(observable_ind)} was given."
+        )
+    if observable_ind < 0:
+        raise ValueError("'observable_ind' must be a positive integer.")
+    if len(layout.logical_qubits) != 1:
+        raise ValueError(
+            "This function only works for layouts with one logical qubit, "
+            f"but the given layout has {len(layout.logical_qubits)} logical qubits."
+        )
+    log_qubit_label = layout.logical_qubits[0]
+    log_x_qubits = layout.logical_param("log_x", log_qubit_label)
+    log_x_inds = layout.get_inds(log_x_qubits)
+
+    circuit = Circuit(
+        f"OBSERVABLE_INCLUDE({observable_ind}) "
+        + " ".join([f"X{i}" for i in log_x_inds])
+    )
+    yield circuit
+
+
+@pauli_observable_y
+def pauli_observable_y_iterator(
+    model: Model, layout: Layout, observable_ind: int = 0
+) -> Generator[Circuit]:
+    """
+    Yields stim circuits corresponding to a Pauli-Y observable definition
+    for the given observable index.
+    """
+    if not isinstance(observable_ind, int):
+        raise TypeError(
+            f"'observable_ind' must be an int, but {type(observable_ind)} was given."
+        )
+    if observable_ind < 0:
+        raise ValueError("'observable_ind' must be a positive integer.")
+    if len(layout.logical_qubits) != 1:
+        raise ValueError(
+            "This function only works for layouts with one logical qubit, "
+            f"but the given layout has {len(layout.logical_qubits)} logical qubits."
+        )
+    log_qubit_label = layout.logical_qubits[0]
+    log_x_qubits = layout.logical_param("log_x", log_qubit_label)
+    log_x_inds = layout.get_inds(log_x_qubits)
+    log_z_qubits = layout.logical_param("log_z", log_qubit_label)
+    log_z_inds = layout.get_inds(log_z_qubits)
+
+    circuit = Circuit(
+        f"OBSERVABLE_INCLUDE({observable_ind}) "
+        + " ".join([f"X{i}" for i in log_x_inds])
+        + " "
+        + " ".join([f"Z{i}" for i in log_z_inds])
+    )
+    yield circuit
+
+
+@pauli_observable_z
+def pauli_observable_z_iterator(
+    model: Model, layout: Layout, observable_ind: int = 0
+) -> Generator[Circuit]:
+    """
+    Yields stim circuits corresponding to a Pauli-Z observable definition
+    for the given observable index.
+    """
+    if not isinstance(observable_ind, int):
+        raise TypeError(
+            f"'observable_ind' must be an int, but {type(observable_ind)} was given."
+        )
+    if observable_ind < 0:
+        raise ValueError("'observable_ind' must be a positive integer.")
+    if len(layout.logical_qubits) != 1:
+        raise ValueError(
+            "This function only works for layouts with one logical qubit, "
+            f"but the given layout has {len(layout.logical_qubits)} logical qubits."
+        )
+    log_qubit_label = layout.logical_qubits[0]
+    log_z_qubits = layout.logical_param("log_z", log_qubit_label)
+    log_z_inds = layout.get_inds(log_z_qubits)
+
+    circuit = Circuit(
+        f"OBSERVABLE_INCLUDE({observable_ind}) "
+        + " ".join([f"Z{i}" for i in log_z_inds])
+    )
+    yield circuit

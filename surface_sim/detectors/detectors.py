@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import pathlib
 from collections.abc import Callable, Collection, Mapping, Sequence
 from copy import deepcopy
 from typing import TypeVar
 
 import stim
+import yaml
 
 from ..layouts.layout import Layout
 
@@ -18,6 +20,7 @@ class Detectors:
         frame: str,
         anc_coords: Mapping[str, Sequence[float | int]] | None = None,
         include_gauge_dets: bool = False,
+        include_empty_detectors: bool = True,
     ) -> None:
         """Initalises the ``Detectors`` class.
 
@@ -36,6 +39,13 @@ class Detectors:
         include_gauge_dets
             Flag to include or not the definition of gauge detectors.
             By default, ``False``.
+        include_empty_detectors
+            Flag to include or not the definition of empty detectors, that is
+            detectors that will always be ``0`` because they do not have any
+            measurement associated with it. This can happen in the first QEC
+            cycle after a logical reset, when not defining detectors for all
+            the stabilizers...
+            By default, ``True``.
 
         Notes
         -----
@@ -75,7 +85,8 @@ class Detectors:
         self.anc_qubit_labels: Collection[str] = anc_qubits
         self.frame: str = frame
         self.anc_coords: dict[str, Sequence[float | int]] = anc_coords
-        self.include_gauge_dets: bool = include_gauge_dets
+        self.include_gauge_dets: bool = bool(include_gauge_dets)
+        self.include_empty_detectors: bool = bool(include_empty_detectors)
 
         self.new_circuit()
 
@@ -115,6 +126,49 @@ class Detectors:
         self.update_dict_list: list[dict[str, set[str]]] = []
         self.gauge_detectors: set[str] = set()
         return
+
+    def store_state(self, filename: str | pathlib.Path) -> None:
+        """Stores the current state to the given YAML file.
+        This is useful in a conditioned circuit to not encode the first part
+        of the circuit for every realization."""
+        # convert sets to lists for easier storage in YAML file
+        state = {
+            "anc_qubit_labels": deepcopy(list(self.anc_qubit_labels)),
+            "frame": deepcopy(self.frame),
+            "anc_coords": deepcopy({k: list(v) for k, v in self.anc_coords.items()}),
+            "include_gauge_dets": deepcopy(self.include_gauge_dets),
+            "detectors": deepcopy({k: list(v) for k, v in self.detectors.items()}),
+            "num_rounds": deepcopy(self.num_rounds),
+            "total_num_rounds": deepcopy(self.total_num_rounds),
+            "update_dict_list": deepcopy(
+                [{k: list(v) for k, v in d.items()} for d in self.update_dict_list]
+            ),
+            "gauge_detectors": deepcopy(list(self.gauge_detectors)),
+        }
+        with open(filename, "w") as file:
+            yaml.dump(state, file)
+        return
+
+    @classmethod
+    def load_state(cls, filename: str | pathlib.Path) -> "Detectors":
+        """Loads the state inside the given YAML file.
+        See ``Model.store_state`` for more information."""
+        with open(filename, "r") as file:
+            state = yaml.safe_load(file)
+        detectors = cls(
+            anc_qubits=state["anc_qubit_labels"],
+            frame=state["frame"],
+            anc_coords=state["anc_coords"],
+            include_gauge_dets=state["include_gauge_dets"],
+        )
+        detectors.detectors = {k: set(v) for k, v in state["detectors"].items()}
+        detectors.num_rounds = state["num_rounds"]
+        detectors.total_num_rounds = state["total_num_rounds"]
+        detectors.update_dict_list = [
+            {k: set(v) for k, v in d.items()} for d in state["update_dict_list"]
+        ]
+        detectors.gauge_detectors = set(state["gauge_detectors"])
+        return detectors
 
     def activate_detectors(
         self, anc_qubits: Collection[str], gauge_dets: Collection[str] | None = None
@@ -387,6 +441,10 @@ class Detectors:
             else:
                 # create the detector but make it be always 0
                 detectors_rec = []
+
+            if detectors_rec == [] and not self.include_empty_detectors:
+                continue
+
             coords = [*self.anc_coords[anc], self.total_num_rounds - 1]
             instr = stim.CircuitInstruction(
                 "DETECTOR", gate_args=coords, targets=detectors_rec
@@ -586,6 +644,10 @@ class Detectors:
             else:
                 # create the detector but make it be always 0
                 detectors_rec = []
+
+            if detectors_rec == [] and not self.include_empty_detectors:
+                continue
+
             coords = [*self.anc_coords[anc], self.total_num_rounds - 0.5]
             instr = stim.CircuitInstruction(
                 "DETECTOR", gate_args=coords, targets=detectors_rec

@@ -154,16 +154,19 @@ class Layout:
 
         # precompute specific attributes
         # make then tuples so that they areunmutable
-        self.qubits: tuple[str, ...] = tuple(self.get_qubits())
-        self.data_qubits: tuple[str, ...] = tuple(self.get_qubits(role="data"))
+        self.data_qubits: tuple[str, ...] = tuple(
+            sorted(self.get_qubits(role="data"), key=label_order)
+        )
         # sort ancilla qubits based on stabilizer type because this order
         # is used (by default) for the detector ordering. Note that it is possible
         # that the ancilla qubits do not have the parameter 'stab_type'.
         _x_anc_qubits = set(self.get_qubits(role="anc", stab_type="x_type"))
         _anc_qubits = set(self.get_qubits(role="anc"))
         self.anc_qubits: tuple[str, ...] = tuple(
-            _x_anc_qubits | (_anc_qubits - _x_anc_qubits)
+            sorted(_x_anc_qubits, key=label_order)
+            + sorted(_anc_qubits - _x_anc_qubits, key=label_order)
         )
+        self.qubits: tuple[str, ...] = self.data_qubits + self.anc_qubits
         self.logical_qubits: tuple[str, ...] = tuple(self._log_qubits)
         self.observables: tuple[str, ...] = tuple(self._observables)
 
@@ -614,7 +617,7 @@ class Layout:
     #####################################
     # get information from logical qubits
 
-    def logical_param(self, param: str, logical_qubit: str) -> object:
+    def logical_param(self, param: str, logical_qubit: str | None = None) -> object:
         """Returns the parameter value of a given logical qubit.
 
         Parameters
@@ -623,6 +626,8 @@ class Layout:
             The label of the logical qubit parameter.
         logical_qubit
             The label of the logical qubit that is being queried.
+            If the layout has only a single logical qubit, it does not have to
+            be specified.
 
         Returns
         -------
@@ -630,6 +635,11 @@ class Layout:
             The value of the parameter if specified for the given logical qubit,
             else ``None``.
         """
+        if logical_qubit is None:
+            if self.num_logical_qubits != 1:
+                raise ValueError("Missing 'logical_qubit' argument.")
+            logical_qubit = self.logical_qubits[0]
+
         params = self._log_qubits.get(logical_qubit)
         if params is None:
             return None
@@ -852,3 +862,11 @@ def index_coords(
 
     indicies = tuple(mapping[coord] for coord in coords)
     return indicies, num_unique_vals
+
+
+def label_order(label: str) -> int | str:
+    """Function for sorting the qubit labels to avoid
+    e.g. ``"D12"`` appearing before ``"D2"``."""
+    if label[1:].isdigit():
+        return int(label[1:])
+    return label

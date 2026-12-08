@@ -6,14 +6,11 @@ import stim
 from ..circuit_blocks.decorators import (
     LogicalOperation,
     LogOpCallable,
-    logical_measurement_x,
-    logical_measurement_z,
-    qec_circuit,
-    to_mid_cycle_circuit,
 )
 from ..detectors import Detectors, get_new_stab_dict_from_layout
 from ..layouts.layout import Layout
 from ..models import Model
+from .circuit_modifications import NOISE_CHANNELS
 
 MEAS_INSTR = [
     "M",
@@ -36,10 +33,9 @@ QEC_RESET_OP_TYPES = ["qec_round", "to_mid_cycle_circuit"]
 GATE_OP_TYPES = ["sq_unitary_gate", "tq_unitary_gate"]
 MEAS_OP_TYPES = ["measurement"]
 RESET_OP_TYPES = ["qubit_init", "qubit_encoding"]
-NOISE_OP_TYPES = ["logical_noise"]
-VALID_OP_TYPES = (
-    QEC_OP_TYPES + GATE_OP_TYPES + MEAS_OP_TYPES + RESET_OP_TYPES + NOISE_OP_TYPES
-)
+FAKE_OP_TYPES = ["logical_noise", "pauli_observable"]
+TRUE_OP_TYPES = QEC_OP_TYPES + GATE_OP_TYPES + MEAS_OP_TYPES + RESET_OP_TYPES
+VALID_OP_TYPES = TRUE_OP_TYPES + FAKE_OP_TYPES
 
 
 def merge_circuits(*circuits: stim.Circuit) -> stim.Circuit:
@@ -137,18 +133,51 @@ def merge_operation_layers(*operation_layers: stim.Circuit) -> stim.Circuit:
         else:
             mergeable_blocks[op_block].append(block)
 
-    max_length = len(max(ops_blocks, key=lambda x: len(x)))
-    merged_circuit = stim.Circuit()
-    for t in range(max_length):
-        for mblocks in mergeable_blocks.values():
-            for block in mblocks:
-                if t > len(block):
-                    continue
-                # the trick with the indices ensures that the returned object
-                # is a stim.Circuit instead of a stim.CircuitInstruction
-                merged_circuit += block[t : t + 1]
+    # usually, there is only one op_block.
+    if len(mergeable_blocks) == 1:
+        merged_circuit = stim.Circuit()
+        for instrs in zip(*operation_layers):
+            for instr in instrs:
+                merged_circuit.append(instr)
+        return merged_circuit
 
-    return merged_circuit
+    # another common case is to have two op_blocks which
+    # one is the noiseless version of the other one.
+    if len(mergeable_blocks) == 2:
+        b1, b2 = list(mergeable_blocks)
+        b1, b2 = (b2, b1) if len(b2) > len(b1) else (b1, b2)
+        unique_b1 = len(b1) == len(set(b1))
+        if tuple(n for n in b1 if n not in NOISE_CHANNELS) == b2 and unique_b1:
+            lookup = {n: [] for n in b1}
+            for circ in operation_layers:
+                for instr in circ:
+                    lookup[instr.name].append(instr)
+
+            merged_circuit = stim.Circuit()
+            for n in b1:
+                for instr in lookup[n]:
+                    merged_circuit.append(instr)
+            return merged_circuit
+
+    # if there is at most a single mergeable block with measurements, we can merge the
+    # operations layer by layer without having an issue with measruement ordering.
+    # In the presence of multiple measurements, this can alter the measurement order, e.g.
+    # block1 = ("M", "X") and block2 = ("H", "M")
+    if sum(len(set(MEAS_INSTR).intersection(b)) for b in mergeable_blocks) <= 1:
+        max_length = len(max(ops_blocks, key=lambda x: len(x)))
+        merged_circuit = stim.Circuit()
+        for t in range(max_length):
+            for mblocks in mergeable_blocks.values():
+                for block in mblocks:
+                    if t > len(block):
+                        continue
+                    # the trick with the indices ensures that the returned object
+                    # is a stim.Circuit instead of a stim.CircuitInstruction
+                    merged_circuit += block[t : t + 1]
+        return merged_circuit
+
+    # avoid problems with measurements
+    return sum(operation_layers, start=stim.Circuit())
 
 
 def merge_iterators(
@@ -227,9 +256,10 @@ def merge_logical_operations(
     op_iterators: list[LogicalOperation],
     model: Model,
     detectors: Detectors,
-    init_log_obs_ind: int | None = None,
+    num_prev_meas: int | None = None,
     anc_reset: bool | None = None,
     anc_detectors: Collection[str] | None = None,
+    meas_to_obs: dict[int, tuple[int, ...]] | None = None,
 ) -> stim.Circuit:
     """
     Returns a circuit in which the given logical operation iterators have been
@@ -250,16 +280,22 @@ def merge_logical_operations(
         Noise model for the gates.
     detectors
         Detector definitions to use.
-    init_log_obs_ind
-        Integer to determine the index for the first observable to define.
-        If more than one logical measurement is defined or a layout contains
-        more than one logical qubit, it is incremented by 1 so that all observables
-        are different.
+    num_prev_meas
+        Number of logical measurements already included in the circuit.
+        It is used in the definition of the observables.
+        If ``meas_to_obs`` is ``None``, an observable is defined for
+        each measurement with observable index starting from ``num_prev_meas``.
     anc_reset
         If ``True``, ancillas are reset at the beginning of the QEC round.
     anc_detectors
         List of ancilla qubits for which to define the detectors.
         If ``None``, adds all detectors. By default ``None``.
+    meas_to_obs
+        Dictionary with keys corresponding to the logical measurement indices and values
+        corresponding to the observable indices that the measurement has support on.
+        Note that one only needs to specify the logical measurements involved in
+        the given layer of operations.
+        By default, it defines an observable for every logical measurement.
 
     Returns
     -------
@@ -267,24 +303,30 @@ def merge_logical_operations(
         Circuit from merging the given iterators.
         The circuit includes an observable for each logical measurement operation.
     """
+    if len(op_iterators) == 0:
+        return stim.Circuit()
     if any(set(op[0].log_op_type) > set(VALID_OP_TYPES) for op in op_iterators):
         raise TypeError("'op_iterators' must be valid operation types.")
     qec_dets_ops = [
         set(QEC_DETS_OP_TYPES).intersection(op[0].log_op_type) for op in op_iterators
     ]
+    qec_reset_ops = [
+        set(QEC_RESET_OP_TYPES).intersection(op[0].log_op_type) for op in op_iterators
+    ]
     if any(qec_dets_ops) and (not all(qec_dets_ops)):
         raise ValueError(
             "All logical qubits must be performing QEC cycles at the same time."
         )
+    if any(qec_reset_ops) and (not all(qec_reset_ops)):
+        raise ValueError(
+            "All logical qubits must be performing QEC cycles at the same time."
+        )
+    if any(qec_reset_ops + qec_dets_ops) and anc_reset is None:
+        raise ValueError("QEC round found but 'anc_reset' is not specified.")
 
     # change QEC round iterators to include 'anc_reset' (if needed)
     # because the 'merge_iterators' only inputs Model and Layout(s), not 'anc_reset'
-    qec_reset_ops = [
-        set(QEC_RESET_OP_TYPES).intersection(op[0].log_op_type) for op in op_iterators
-    ]
     if any(qec_reset_ops):
-        if anc_reset is None:
-            raise ValueError("QEC round found but 'anc_reset' is not specified.")
         if any(len(op[1:]) > 1 for op in op_iterators):
             raise ValueError(
                 "Incorrect schedule format when specifying the QEC round iterators."
@@ -294,26 +336,8 @@ def merge_logical_operations(
             if not reset:
                 continue
             func = op_iterators[k][0]
-
-            if set(func.log_op_type) == set(["qec_round"]):
-                decorator = qec_circuit
-            elif set(func.log_op_type) == set(["qec_round", "measurement"]):
-                if func.rot_basis:
-                    decorator = lambda x: logical_measurement_x(qec_circuit(x))
-                else:
-                    decorator = lambda x: logical_measurement_z(qec_circuit(x))
-            elif set(func.log_op_type) == set(["to_mid_cycle_circuit"]):
-                decorator = to_mid_cycle_circuit
-            else:
-                raise TypeError(
-                    f"Function of type '{func.log_op_type}' not implemented."
-                )
-
-            @decorator
-            def iterator(model: Model, layout: Layout):
-                return func(model, layout, anc_reset=anc_reset)
-
-            op_iterators[k] = (iterator, op_iterators[k][1])
+            func.anc_reset = anc_reset
+            op_iterators[k] = (func, op_iterators[k][1])
 
     circuit = merge_iterators(op_iterators, model)
 
@@ -364,13 +388,13 @@ def merge_logical_operations(
             raise ValueError(
                 "Logical measurement found but 'anc_reset' is not specified."
             )
-        if init_log_obs_ind is None:
+        if num_prev_meas is None:
             raise ValueError(
-                "Logical measurement found but 'init_log_obs_ind' is not specified."
+                "Logical measurement found but 'num_prev_meas' is not specified."
             )
-        if not isinstance(init_log_obs_ind, int):
+        if not isinstance(num_prev_meas, int):
             raise TypeError(
-                f"'init_log_obs_ind' must be an int, but {type(init_log_obs_ind)} was given."
+                f"'num_prev_meas' must be an int, but {type(num_prev_meas)} was given."
             )
 
         layouts = [op_iterators[k][1] for k in meas_ops]
@@ -401,13 +425,17 @@ def merge_logical_operations(
                     log_op, log_qubit_label
                 )
                 targets = [model.meas_target(qubit, -1) for qubit in log_data_qubits]
-                instr = stim.CircuitInstruction(
-                    name="OBSERVABLE_INCLUDE",
-                    targets=targets,
-                    gate_args=[init_log_obs_ind],
-                )
-                circuit.append(instr)
-                init_log_obs_ind += 1
+                obs_inds = [num_prev_meas]
+                if meas_to_obs is not None:
+                    obs_inds = meas_to_obs[num_prev_meas]
+                for obs_ind in obs_inds:
+                    instr = stim.CircuitInstruction(
+                        name="OBSERVABLE_INCLUDE",
+                        targets=targets,
+                        gate_args=[obs_ind],
+                    )
+                    circuit.append(instr)
+                num_prev_meas += 1
 
         # deactivate (ancilla-qubit) detectors from the logical measurement.
         for k in meas_ops:
@@ -461,19 +489,21 @@ def merge_ticks(blocks: Collection[stim.Circuit]) -> stim.Circuit:
     return circuit
 
 
-def merge_logical_noise(
+def merge_fake_operations(
     log_ops: Sequence[LogicalOperation], model: Model
 ) -> stim.Circuit:
     """
-    Returns the circuit corresponding to merging all the given logical
-    noise operations.
+    Returns the circuit corresponding to merging all the given
+    iterators that do not correspond to 'true' logical operations,
+    in the sense that they do not apply any physcal gates to the qubits
+    (they only include noise, observable definitions...).
 
     Note that it adds only a single ``TICK`` at the end of the circuit.
 
     Parameters
     ----------
     log_ops
-        Logical noise channels to merge.
+        Iterators to merge.
     model
         Noise model to use.
         Note that it is only used to get the indicies of the qubits.
@@ -498,9 +528,9 @@ def group_logical_operations(
     log_ops: Sequence[LogicalOperation],
 ) -> tuple[list[LogicalOperation], list[LogicalOperation], list[LogicalOperation]]:
     """
-    Splits the given list of logical operations into (1) the logical noise that is
+    Splits the given list of logical operations into (1) the iterators that are
     applied before the actual logical operations, (2) the actual logical operations,
-    and (3) the logical noise that is applied after the actual logical operations.
+    and (3) the iterators that are applied after the actual logical operations.
 
     Parameters
     ----------
@@ -511,12 +541,12 @@ def group_logical_operations(
 
     Returns
     -------
-    pre_log_noise
-        Logical noise operations that appear before the actual logical operations.
+    pre_fake_operations
+        Iterators that appear before the actual logical operations.
     true_log_ops
         Actual logical operations.
-    post_log_noise
-        Logical noise operations that appear after the actual logical operations.
+    post_fake_operations
+        Iterators that appear after the actual logical operations.
     """
     if not isinstance(log_ops, Sequence):
         raise TypeError(f"'log_ops' must be a Sequence, but {type(log_ops)} was given.")
@@ -525,37 +555,35 @@ def group_logical_operations(
             "The first element for each entry in 'log_ops' must be LogOpCallable."
         )
 
-    pre_log_noise: list[LogicalOperation] = []
+    pre_fake_operations: list[LogicalOperation] = []
     true_log_ops: list[LogicalOperation] = []
-    post_log_noise: list[LogicalOperation] = []
+    post_fake_operations: list[LogicalOperation] = []
     log_op_layouts: set[Layout] = set()
 
     for log_op in log_ops:
         op_types = log_op[0].log_op_type
-        if set(NOISE_OP_TYPES).intersection(op_types) != set():
-            if set(NOISE_OP_TYPES).intersection(op_types) != set(op_types):
+        if set(FAKE_OP_TYPES).intersection(op_types) != set():
+            if len(op_types) != 1:
                 raise TypeError(
-                    "A logical operation cannot be both a logical noise channel "
-                    f"and a logical operation: {op_types}."
+                    f"'Fake' operations can only be of a single type, but '{op_types}' were found."
                 )
             if len(log_op[1:]) != 1:
                 raise ValueError(
-                    "Only single-qubit logical noise channels are supported: {log_op[1:]}."
+                    f"Only single-logical-qubit 'fake' operations are supported: {log_op[1:]}."
                 )
             layout = log_op[1]
 
             if layout not in log_op_layouts:
-                pre_log_noise.append(log_op)
+                pre_fake_operations.append(log_op)
             else:
-                post_log_noise.append(log_op)
+                post_fake_operations.append(log_op)
         else:
             if log_op_layouts.intersection(log_op[1:]) != set():
                 raise ValueError(
-                    "Layouts must only perform an actual logical operation."
+                    "Layouts must only perform one 'true' logical operation."
                 )
-            else:
-                true_log_ops.append(log_op)
-                for layout in log_op[1:]:
-                    log_op_layouts.add(layout)
+            true_log_ops.append(log_op)
+            for layout in log_op[1:]:
+                log_op_layouts.add(layout)
 
-    return pre_log_noise, true_log_ops, post_log_noise
+    return pre_fake_operations, true_log_ops, post_fake_operations

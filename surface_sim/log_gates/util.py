@@ -202,3 +202,99 @@ def set_trans_cnot(layout_c: Layout, layout_t: Layout) -> None:
         )
 
     return
+
+def set_trans_cz(layout_c: Layout, layout_t: Layout) -> None:
+    """Adds the required attributes (in place) for the layout to run the
+    transversal CZ gate for the unrotated surface code.
+
+    Parameters
+    ----------
+    layout_c
+        The layout for the control of the CZ for which to add the attributes.
+    layout_t
+        The layout for the target of the CZ for which to add the attributes.
+    """
+    if (layout_c.code not in ["unrotated_surface_code"]) or (
+        layout_t.code not in ["unrotated_surface_code"]
+    ):
+        raise ValueError(
+            "This function is for unrotated surface codes, "
+            f"but layouts for {layout_t.code} and {layout_c.code} were given."
+        )
+    if (layout_c.distance_x != layout_t.distance_x) or (
+        layout_c.distance_z != layout_t.distance_z
+    ):
+        raise ValueError("This function requires two surface codes of the same size.")
+    check_overlap_layouts(layout_c, layout_t)
+
+    gate_label = (
+        f"log_trans_cz_{layout_c.logical_qubits[0]}_{layout_t.logical_qubits[0]}"
+    )
+
+    qubit_coords_c = layout_c.qubit_coords
+    qubit_coords_t = layout_t.qubit_coords
+
+    bottom_left_qubit_c = sorted(
+        qubit_coords_c.items(), key=lambda x: 999_999_999 * x[1][0] + x[1][1]
+    )
+    bottom_left_qubit_t = sorted(
+        qubit_coords_t.items(), key=lambda x: 999_999_999 * x[1][0] + x[1][1]
+    )
+    sorted_qubits_c = sorted(
+        qubit_coords_c.items(), key=lambda x: 999_999_999 * x[1][0] + x[1][1]
+    )
+    sorted_qubits_t = sorted(
+        qubit_coords_t.items(), key=lambda x: 999_999_999 * x[1][1] + x[1][0]
+    )   
+
+    mapping_t_to_c = {}
+    mapping_c_to_t = {}
+    for (qc, _), (qt, _) in zip(sorted_qubits_c, sorted_qubits_t):
+        mapping_t_to_c[qt] = qc
+        mapping_c_to_t[qc] = qt
+
+    # Store the logical information for the data qubits
+    data_qubits_c = set(layout_c.data_qubits)
+    data_qubits_t = set(layout_t.data_qubits)
+    for qubit in data_qubits_c:
+        layout_c.set_param(
+            gate_label, qubit, {"cz": mapping_c_to_t[qubit], "local": "I"}
+        )
+    for qubit in data_qubits_t:
+        layout_t.set_param(
+            gate_label, qubit, {"cz": mapping_t_to_c[qubit], "local": "I"}
+        )
+
+    # Compute the new stabilizer generators based on the CNOT connections
+    anc_to_new_stab = {}
+    for anc in layout_c.get_qubits(role="anc", stab_type="z_type"):
+        anc_to_new_stab[anc] = [anc]
+    for anc in layout_c.get_qubits(role="anc", stab_type="x_type"):
+        anc_to_new_stab[anc] = [anc, mapping_c_to_t[anc]]
+    for anc in layout_t.get_qubits(role="anc", stab_type="z_type"):
+        anc_to_new_stab[anc] = [anc]
+    for anc in layout_t.get_qubits(role="anc", stab_type="x_type"):
+        anc_to_new_stab[anc] = [anc, mapping_t_to_c[anc]]
+
+    # Store new stabilizer generators to the ancilla qubits
+    # CNOT^\dagger = CNOT
+    for anc in layout_c.anc_qubits:
+        layout_c.set_param(
+            gate_label,
+            anc,
+            {
+                "new_stab_gen": anc_to_new_stab[anc],
+                "new_stab_gen_inv": anc_to_new_stab[anc],
+            },
+        )
+    for anc in layout_t.anc_qubits:
+        layout_t.set_param(
+            gate_label,
+            anc,
+            {
+                "new_stab_gen": anc_to_new_stab[anc],
+                "new_stab_gen_inv": anc_to_new_stab[anc],
+            },
+        )
+
+    return

@@ -6,9 +6,12 @@ from itertools import count
 from ...log_gates.unrot_surface_code_css import (
     set_encoding,
     set_fold_trans_h,
+    set_fold_trans_h1,
+    set_fold_trans_h2,
     set_fold_trans_s,
     set_idle,
     set_trans_cnot,
+    set_trans_cz,
     set_x,
     set_z,
 )
@@ -355,6 +358,8 @@ def unrot_surface_codes(num_layouts: int, distance: int) -> list[Layout]:
     # set up the parameters for all the logical gates
     for k, layout in enumerate(layouts):
         set_fold_trans_h(layout, data_qubit=f"D{1 + k * num_data}")
+        set_fold_trans_h1(layout, data_qubit=f"D{1 + k * num_data}")
+        set_fold_trans_h2(layout, data_qubit=f"D{1 + k * num_data}")
         set_fold_trans_s(layout, data_qubit=f"D{1 + k * num_data}")
         set_x(layout)
         set_z(layout)
@@ -364,5 +369,6 @@ def unrot_surface_codes(num_layouts: int, distance: int) -> list[Layout]:
             if layout == other_layout:
                 continue
             set_trans_cnot(layout, other_layout)
+            set_trans_cz(layout, other_layout)
 
     return layouts

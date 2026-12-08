@@ -6,20 +6,16 @@ from stim import Circuit
 from ..detectors import Detectors, get_new_stab_dict_from_layout
 from ..layouts.layout import Layout
 from ..models import Model
-from .decorators import qec_circuit, qubit_init_x, qubit_init_z, sq_gate
+from .decorators import qec_circuit, qubit_init_x, qubit_init_z, sq_gate, LogOpCallable
 from .util import general_qec_round_iterator_cnots as general_qec_round_iterator
 
 # methods to have in this script
 from .util import (
     idle_iterator,
-    log_depolarize1_error_iterator,
     log_meas,
     log_meas_iterator,
     log_meas_x_iterator,
     log_meas_z_iterator,
-    log_x_error_iterator,
-    log_y_error_iterator,
-    log_z_error_iterator,
     qubit_coords,
 )
 
@@ -50,10 +46,6 @@ __all__ = [
     "log_fold_trans_swap_b_iterator",
     "log_fold_trans_swap_c",
     "log_fold_trans_swap_c_iterator",
-    "log_x_error_iterator",
-    "log_y_error_iterator",
-    "log_z_error_iterator",
-    "log_depolarize1_error_iterator",
     "qec_round",
     "qec_round_iterator",
     "gate_to_iterator",
@@ -155,7 +147,6 @@ def qec_round_iterator(
         model=model, layout=layout, anc_reset=anc_reset
     )
 
-
 def log_fold_trans_s(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
     """
     Returns the stim circuit corresponding to a transversal logical S-like gate.
@@ -166,7 +157,6 @@ def log_fold_trans_s(model: Model, layout: Layout, detectors: Detectors) -> Circ
     new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
     detectors.update(new_stabs, new_stabs_inv)
     return sum(log_fold_trans_s_iterator(model=model, layout=layout), start=Circuit())
-
 
 @sq_gate
 def log_fold_trans_s_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
@@ -182,7 +172,7 @@ def log_fold_trans_s_iterator(model: Model, layout: Layout) -> Generator[Circuit
 
     data_qubits = layout.data_qubits
     anc_qubits = layout.anc_qubits
-    gate_label = "log_fold_trans_s"
+    gate_label = f"log_fold_trans_s"
 
     cz_pairs = set()
     qubits_s_gate = set()
@@ -216,6 +206,1472 @@ def log_fold_trans_s_iterator(model: Model, layout: Layout) -> Generator[Circuit
         + model.idle(anc_qubits)
     )
     yield model.tick()
+
+def log_fold_trans_s0(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s0"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s0_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s0_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s0"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s1(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s1"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s1_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s1_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s1"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s2(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s2"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s2_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s2_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s2"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s3(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s3"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s3_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s3_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s3"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s4(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s4"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s4_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s4_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s4"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s5(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s5"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s5_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s5_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s5"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s6(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s6"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s6_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s6_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s6"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s7(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s7"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s7_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s7_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s7"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s8(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s8"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s8_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s8_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s8"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_s9(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_s9"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_s9_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_s9_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_s9"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+
+
+def log_fold_trans_mac1(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_mac1"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_mac1_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_mac1_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_mac1"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+def log_fold_trans_mac2(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    """
+    Returns the stim circuit corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    # update the stabilizer generators
+    gate_label = "log_fold_trans_mac2"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_mac2_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_mac2_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    """
+    Yields the stim circuits corresponding to a transversal logical S-like gate.
+    See the corresponding setting function for more information.
+    """
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_mac2"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    for data_qubit in data_qubits:
+        trans_s = layout.param(gate_label, data_qubit)
+        if trans_s is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal S-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_s["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_s["cz"]])))
+        if trans_s["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_s["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+
+
+
+
+def log_fold_trans_hs(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs0(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs0"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs0_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs0_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs0"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs1(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs1"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs1_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs1_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs1"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs2(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs2"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs2_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs2_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs2"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs3(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs3"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs3_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs3_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs3"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs4(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs4"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs4_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs4_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs4"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs5(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs5"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs5_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs5_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs5"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs6(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs6"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs6_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs6_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs6"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs7(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs7"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs7_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs7_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs7"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs8(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs8"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs8_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs8_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs8"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+def log_fold_trans_hs9(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
+    gate_label = "log_fold_trans_hs9"
+    new_stabs, new_stabs_inv = get_new_stab_dict_from_layout(layout, gate_label)
+    detectors.update(new_stabs, new_stabs_inv)
+    return sum(log_fold_trans_hs9_iterator(model=model, layout=layout), start=Circuit())
+
+@sq_gate
+def log_fold_trans_hs9_iterator(model: Model, layout: Layout) -> Generator[Circuit]:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise TypeError(
+            "The given layout is not a small stellated dodecahedron code, "
+            f"but a {layout.code}"
+        )
+
+    data_qubits = layout.data_qubits
+    qubits = set(layout.qubits)
+    anc_qubits = layout.anc_qubits
+    gate_label = f"log_fold_trans_hs9"
+
+    cz_pairs = set()
+    qubits_s_gate = set()
+    qubits_s_dag_gate = set()
+    qubits_h_gate = set()
+
+    for data_qubit in data_qubits:
+        trans_hs = layout.param(gate_label, data_qubit)
+        if trans_hs is None:
+            raise ValueError(
+                "The layout does not have the information to run a "
+                f"transversal HS-like gate on qubit {data_qubit}. "
+                "Use the 'log_gates' module to set it up."
+            )
+        
+        # Using a set to avoid repetition of the cz gates.
+        # Using tuple so that the object is hashable for the set.
+        if trans_hs["cz"] is not None:
+            cz_pairs.add(tuple(sorted([data_qubit, trans_hs["cz"]])))
+        if trans_hs["h_gate"] == "H":
+            qubits_h_gate.add(data_qubit)
+        if trans_hs["local"] == "S":
+            qubits_s_gate.add(data_qubit)
+        elif trans_hs["local"] == "S_DAG":
+            qubits_s_dag_gate.add(data_qubit)
+
+    yield model.incoming_noise(data_qubits)
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+    # S, S_DAG gates
+    int_qubits = list(chain.from_iterable(cz_pairs))
+    yield (
+        model.s_gate(qubits_s_gate)
+        + model.s_dag_gate(qubits_s_dag_gate)
+        + model.cphase(int_qubits)
+        + model.idle(anc_qubits)
+    )
+    yield model.tick()
+
+    # H gates
+    idle_qubits = qubits - qubits_h_gate
+    yield model.hadamard(qubits_h_gate) + model.idle(idle_qubits)
+    yield model.tick()
+
+
+
 
 
 def log_fold_trans_h(model: Model, layout: Layout, detectors: Detectors) -> Circuit:
@@ -752,8 +2208,4 @@ gate_to_iterator = {
     "M": log_meas_z_iterator,
     "MZ": log_meas_z_iterator,
     "MX": log_meas_x_iterator,
-    "X_ERROR": log_x_error_iterator,
-    "Y_ERROR": log_y_error_iterator,
-    "Z_ERROR": log_z_error_iterator,
-    "DEPOLARIZE1": log_depolarize1_error_iterator,
 }

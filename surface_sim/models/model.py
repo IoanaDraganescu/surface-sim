@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import pathlib
 from collections.abc import Collection, Sequence
 from copy import deepcopy
 
+import yaml
 from stim import Circuit, CircuitInstruction, GateTarget, target_rec
 from typing_extensions import override
 
@@ -49,7 +51,7 @@ class Model:
     For more information, read the comments in issue #232.
     """
 
-    DEFAULT_SETUP: Setup | None = None
+    DEFAULT_SETUP: type[Setup] | None = None
 
     def __init__(self, qubit_inds: dict[str, int], setup: Setup | None = None) -> None:
         self._setup: Setup = setup if setup is not None else self._get_default_setup()
@@ -72,7 +74,7 @@ class Model:
             raise ValueError(
                 "This model does not have a default setup, so it must be specified."
             )
-        return self.DEFAULT_SETUP
+        return self.DEFAULT_SETUP()
 
     @override
     def __getattribute__(self, name: str) -> object:
@@ -181,6 +183,35 @@ class Model:
         self._new_op: str = ""
         return
 
+    def store_state(self, filename: str | pathlib.Path) -> None:
+        """Stores the current state to the given YAML file.
+        This is useful in a conditioned circuit to not encode the first part
+        of the circuit for every realization."""
+        state = {
+            "meas_order": deepcopy(self._meas_order),
+            "num_meas": deepcopy(self._num_meas),
+            "last_op": deepcopy(self._last_op),
+            "new_op": deepcopy(self._new_op),
+            "setup": deepcopy(self._setup.to_dict()),
+            "qubit_inds": deepcopy(self._qubit_inds),
+        }
+        with open(filename, "w") as file:
+            yaml.dump(state, file)
+        return
+
+    @classmethod
+    def load_state(cls, filename: str | pathlib.Path) -> "Model":
+        """Loads the state inside the given YAML file.
+        See ``Model.store_state`` for more information."""
+        with open(filename, "r") as file:
+            state = yaml.safe_load(file)
+        model = cls(setup=Setup(state["setup"]), qubit_inds=state["qubit_inds"])
+        model._meas_order = state["meas_order"]
+        model._num_meas = state["num_meas"]
+        model._last_op = state["last_op"]
+        model._new_op = state["new_op"]
+        return model
+
     # annotation operations
     def tick(self) -> Circuit:
         if self._last_op != "tick":
@@ -222,6 +253,66 @@ class Model:
         raise NotImplementedError
 
     def s_dag_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def c_nxyz_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def c_nzyx_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def c_xnyz_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def c_xynz_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def c_xyz_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def c_znyx_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def c_zynx_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def c_zyx_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def h_nxy_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def h_nxz_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def h_nyz_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def h_xy_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def h_xz_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def h_yz_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def sqrt_x_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def sqrt_x_dag_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def sqrt_y_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def sqrt_y_dag_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def sqrt_z_gate(self, qubits: Collection[str]) -> Circuit:
+        raise NotImplementedError
+
+    def sqrt_z_dag_gate(self, qubits: Collection[str]) -> Circuit:
         raise NotImplementedError
 
     def cnot(self, qubits: Sequence[str]) -> Circuit:

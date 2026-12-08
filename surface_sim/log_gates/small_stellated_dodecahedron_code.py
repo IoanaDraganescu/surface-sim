@@ -152,6 +152,150 @@ def set_fold_trans_h(layout: Layout) -> None:
     return
 
 
+def set_fold_trans_mac1(layout: Layout) -> None:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise ValueError(
+            "This function is for small stellated dodecahedron codes, "
+            f"but a layout for the code {layout.code} was given."
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = "log_fold_trans_mac1"
+
+    # this dictionaries have been precomputed
+    s_gates = {"D2", "D7", "D22"}
+    s_dag_gates = {"D4", "D5", "D23"}
+    cz_pairs = {
+        "D10": "D21",
+        "D1": "D27",
+        "D3": "D8",
+        "D28": "D9",
+    }
+    map_stabs_S = {
+        "X1": {"X1"},
+        "X2": {"X2", "Z2", "Z7"},
+        "X3": {"X3", "Z8"},
+        "X4": {"X4"},
+        "X5": {"X5"},
+        "X6": {"X6", "Z1"},
+        "X7": {"X7", "Z2", "Z7"},
+        "X8": {"X8"},
+        "X9": {"X9"},
+        "X10": {"X10"},
+        "X11": {"X11", "Z8"},
+        "X12": {"X12", "Z1"},
+        "Z1": {"Z1"},
+        "Z2": {"Z2"},
+        "Z3": {"Z3"},
+        "Z4": {"Z4"},
+        "Z5": {"Z5"},
+        "Z6": {"Z6"},
+        "Z7": {"Z7"},
+        "Z8": {"Z8"},
+        "Z9": {"Z9"},
+        "Z10": {"Z10"},
+        "Z11": {"Z11"},
+        "Z12": {"Z12"},
+    }
+
+    # Store logical gate information to the data qubits
+    for qubit in data_qubits:
+        gates: dict[str, str | None] = {"local": None, "cz": None}
+        if qubit in s_gates:
+            gates["local"] = "S"
+        if qubit in s_dag_gates:
+            gates["local"] = "S_DAG"
+        if qubit in cz_pairs:
+            gates["cz"] = cz_pairs[qubit]
+        layout.set_param(gate_label, qubit, gates)
+
+    # Store new stabilizer generators to the ancilla qubits
+    for anc_qubit in anc_qubits:
+        layout.set_param(
+            gate_label,
+            anc_qubit,
+            {
+                "new_stab_gen": list(map_stabs_S[anc_qubit]),
+                "new_stab_gen_inv": list(map_stabs_S[anc_qubit]),
+            },
+        )
+
+    return
+
+def set_fold_trans_mac2(layout: Layout) -> None:
+    if layout.code != "small_stellated_dodecahedron_code":
+        raise ValueError(
+            "This function is for small stellated dodecahedron codes, "
+            f"but a layout for the code {layout.code} was given."
+        )
+
+    data_qubits = layout.data_qubits
+    anc_qubits = layout.anc_qubits
+    gate_label = "log_fold_trans_mac2"
+
+    # this dictionaries have been precomputed
+    s_gates = {}
+    s_dag_gates = {}
+    cz_pairs = {
+        "D9": "D10",
+        "D8": "D1",
+        "D27": "D3",
+        "D21": "D28",
+        "D4": "D5",
+        "D22": "D7",
+    }
+    map_stabs_S = {
+        "X1": {"X1"},
+        "X2": {"X2"},
+        "X3": {"X3"},
+        "X4": {"X4"},
+        "X5": {"X5"},
+        "X6": {"X6"},
+        "X7": {"X7"},
+        "X8": {"X8"},
+        "X9": {"X9"},
+        "X10": {"X10"},
+        "X11": {"X11"},
+        "X12": {"X12"},
+        "Z1": {"Z1"},
+        "Z2": {"Z2"},
+        "Z3": {"Z3"},
+        "Z4": {"Z4"},
+        "Z5": {"Z5"},
+        "Z6": {"Z6"},
+        "Z7": {"Z7"},
+        "Z8": {"Z8"},
+        "Z9": {"Z9"},
+        "Z10": {"Z10"},
+        "Z11": {"Z11"},
+        "Z12": {"Z12"},
+    }
+
+    # Store logical gate information to the data qubits
+    for qubit in data_qubits:
+        gates: dict[str, str | None] = {"local": None, "cz": None}
+        if qubit in s_gates:
+            gates["local"] = "S"
+        if qubit in s_dag_gates:
+            gates["local"] = "S_DAG"
+        if qubit in cz_pairs:
+            gates["cz"] = cz_pairs[qubit]
+        layout.set_param(gate_label, qubit, gates)
+
+    # Store new stabilizer generators to the ancilla qubits
+    for anc_qubit in anc_qubits:
+        layout.set_param(
+            gate_label,
+            anc_qubit,
+            {
+                "new_stab_gen": list(map_stabs_S[anc_qubit]),
+                "new_stab_gen_inv": list(map_stabs_S[anc_qubit]),
+            },
+        )
+
+    return
+
 def set_fold_trans_s(layout: Layout) -> None:
     """Adds the required attributes (in place) for the layout to run the S-like
     gate (:math:`S_{\\tau_0}`) described in
